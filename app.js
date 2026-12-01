@@ -4,7 +4,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '2.4.4';
+  var VERSION = '2.4.6';
   var CFG_KEY = 'kaizen.config';
   var UI_KEY = 'kaizen.ui';
   var PHOTO_KEY = 'kaizen.photo';
@@ -1622,7 +1622,12 @@
     var ph = $('#m-photo'); if (ph) ph.onchange = function () { setPhoto(ph.files[0]); };
     var ax = $('#m-athl'); if (ax) ax.onchange = function () { importAthlytic(ax.files[0]); ax.value = ''; };
   }
-  function keepScroll(fn) { var y = window.scrollY; fn(); window.scrollTo(0, y); }
+  // Re-rendu sans perdre la position. Sur iPhone, le défilement est rétabli après le rendu, puis la page est repeinte,
+  // sinon la barre d'onglets fixe peut s'afficher au milieu de l'écran.
+  function keepScroll(fn) {
+    var y = window.scrollY; fn(); window.scrollTo(0, y);
+    requestAnimationFrame(function () { window.scrollTo(0, y); var t = document.querySelector('.tabs'); if (t) { t.style.display = 'none'; void t.offsetHeight; t.style.display = ''; } });
+  }
   function act(el, e) {
     var a = el.dataset.act, v = el.dataset.v;
     switch (a) {

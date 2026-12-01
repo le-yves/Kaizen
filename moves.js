@@ -128,7 +128,7 @@
     var lettered = (text.match(/^\s*[a-e]\)/gim) || []).length;
 
     function flushSection() {
-      if (everySec && mult > 1 && sec.length >= mult && sec.length % mult === 0 && !alternating) sec.forEach(function (m) { if (!m.fixed) m.mult = m.mult / mult * (sec.length / mult === 1 ? 1 : 1); });
+      if (everySec && mult > 1 && sec.length >= mult && sec.length % mult === 0 && !alternating && ctx.scoreType !== 'charge') sec.forEach(function (m) { if (!m.fixed) m.mult = m.mult / mult * (sec.length / mult === 1 ? 1 : 1); });
       everySec = false;
       if (alternating && sec.length) {
         var k = sec.length;
@@ -222,6 +222,8 @@
       if ((m = l.match(/every\s*(\d+(?:[.,]\d+)?)\s*(?:min\w*|['’])?\s*for\s*(\d+)\s*min/i))) {
         flushSection(); mult = Math.max(1, Math.round(num(m[2]) / num(m[1]))); alternating = /altern/i.test(l); everySec = true; scheme = null; return;
       }
+      // « 5 x EMOM 5' » : 5 blocs d'EMOM, chaque mouvement fait une fois par bloc.
+      if ((m = l.match(/^(\d+)\s*(?:x|×)\s*(?:e?mom|otm)\s*(\d+)/i))) { flushSection(); mult = num(m[1]) * (lettered > 1 ? lettered : num(m[2])); return; }
       if ((m = l.match(/^(?:e?mom|otm)\s*(\d+)/i))) { flushSection(); mult = num(m[1]); alternating = /altern/i.test(l); return; }
       if ((m = l.match(/(\d+)\s*:\s*00\s*amrap|amrap\s*(\d+)/i))) { flushSection(); amrap = true; mult = 1; return; }
       // Échelle « 3-6-9-12 etc Hang power clean 60/40 » : reps inconnues, à saisir avec le score.
@@ -354,6 +356,40 @@
         hint: (mv.note ? mv.note + ' · ' : '') + (mv.ubk ? 'unbroken · ' : '') + (mv.options ? 'au choix' + (mv.range ? ' · fourchette ' + mv.range : '') : mv.ladder ? 'échelle ' + mv.ladder + '… : reps à saisir' : mv.goal ? 'total visé par la prog' : mv.range ? 'fourchette ' + mv.range + ' par round' : mv.max && !mv.fromScore ? 'max : reps à saisir' : mv.fromScore ? 'repris du score' : mv.perSide ? mv.raw.match(/^\d+\s*\/\s*\d+/)[0].replace(/\s/g, '') + ' = par côté' : mv.avgLoad ? 'charge moyenne de la progression' : mv.pct ? mv.pct + ' % RM' : '')
       });
     });
+    // Bloc à la charge : une ligne par mouvement, une case reps × charge par série (75 %, 85 %, 90 %… à saisir série par série).
+    if (ctx.scoreType === 'charge') {
+      var grouped = [];
+      res.forEach(function (m) {
+        var ok = m.unit === 'reps' && m.reps != null && !m.options && !m.max && !m.range && !m.ladder && !m.avgLoad;
+        if (!ok) { grouped.push(m); return; }
+        var g = grouped.find(function (x) { return x._parts && x.key === m.key && x.nbDb === m.nbDb; });
+        if (!g) { g = m; g._parts = []; grouped.push(g); }
+        g._parts.push({ sets: m.perRounds ? m.perRounds.slice() : m.rounds ? Array.apply(null, Array(m.rounds)).map(function () { return m.perRound; }) : [m.reps], load: m.load != null ? m.load : null, pct: m.pct || null, rounds: m.perRounds ? null : m.rounds });
+      });
+      grouped.forEach(function (m) {
+        if (!m._parts) return;
+        var P = m._parts, n = P[0].rounds;
+        m._sets = []; m._loads = []; m._pcts = [];
+        // Vagues (« 2 Rounds : 3 @65 %, 2 @75 %, 1 @80 % ») : ordre d'exécution, round par round.
+        var wave = P.length > 1 && n > 1 && P.every(function (p) { return p.rounds === n; });
+        if (wave) { for (var r = 0; r < n; r++) P.forEach(function (p) { m._sets.push(p.sets[r]); m._loads.push(p.load); m._pcts.push(p.pct); }); }
+        else P.forEach(function (p) { p.sets.forEach(function (x) { m._sets.push(x); m._loads.push(p.load); m._pcts.push(p.pct); }); });
+        delete m._parts;
+      });
+      grouped.forEach(function (m) {
+        if (!m._sets) return;
+        if (m._sets.length > 1 && m._sets.length <= 30) {
+          var ls = m._loads.filter(function (x) { return x != null; }), ps = m._pcts.filter(function (x) { return x != null; });
+          m.perRounds = m._sets; m.rounds = m._sets.length; m.perRound = null;
+          m.perLoads = ls.length ? m._loads : null;
+          m.reps = m._sets.reduce(function (a, b) { return a + (b || 0); }, 0);
+          if (ls.length) m.load = Math.max.apply(null, ls);
+          if (ps.length && ps.some(function (p) { return p !== ps[0]; })) { m.hint = 'par série : ' + m._pcts.map(function (p) { return p != null ? (Math.round(p * 10) / 10) : '–'; }).join(' / ') + ' % RM'; m.pct = null; }
+        }
+        delete m._sets; delete m._loads; delete m._pcts;
+      });
+      res = grouped;
+    }
     // Fusionne les doublons (même mouvement, même charge, même unité).
     var merged = [];
     res.forEach(function (m) {

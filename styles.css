@@ -276,3 +276,6 @@ details summary { color: var(--ink-2); }
 
 /* v2.4.3 : numéro de version sur l'accueil */
 .ver { font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--muted); border: 1px solid var(--line-2); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+
+/* v2.4.6 : barre d'onglets sur son propre calque (iPhone : évite qu'elle se retrouve au milieu de l'écran après un rafraîchissement) */
+.tabs { -webkit-transform: translate3d(0, 0, 0); transform: translate3d(0, 0, 0); will-change: transform; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
