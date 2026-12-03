@@ -81,6 +81,7 @@ button.tile[aria-expanded="true"] { border-color: var(--ink); }
 .tag { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; padding: 4px 9px; border-radius: 6px; text-transform: uppercase; color: #fff; background: var(--line-2); white-space: nowrap; }
 .tag.metcon { background: var(--red); }
 .tag.haltero { background: #B7791F; }
+.tag.force { background: #6D28D9; }
 .tag.gym { background: #2F6FD6; }
 .tag.cardio { background: #1F8A7A; }
 .tag.renfo { background: var(--line-2); }

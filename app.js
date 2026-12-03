@@ -4,7 +4,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '2.4.6';
+  var VERSION = '2.5.0';
   var CFG_KEY = 'kaizen.config';
   var UI_KEY = 'kaizen.ui';
   var PHOTO_KEY = 'kaizen.photo';
@@ -101,14 +101,15 @@
   var GIRLS = ['amanda', 'angie', 'annie', 'barbara', 'candy', 'chelsea', 'cindy', 'diane', 'elizabeth', 'eva', 'fran', 'grace', 'gwen', 'helen', 'hope', 'isabel', 'jackie', 'karen', 'kelly', 'linda', 'lynne', 'maggie', 'mary', 'nancy', 'nicole', 'fight gone bad', 'filthy fifty'];
   var HEROES = ['dt', 'murph', 'jt', 'michael', 'randy', 'nate', 'badger', 'chad', 'loredo', 'kalsu', 'josh', 'jason', 'daniel', 'griff', 'luce', 'manion', 'whitten', 'the seven', 'zimmerman', 'holleyman', 'mcghee', 'ryan', 'tommy v', 'wittman', 'jerry', 'glen', 'bull', 'roy', 'danny', 'hansen', 'nutts', 'the chief'];
   var RE = {
-    lift: /snatch|clean|jerk|squat|deadlift|press|bench|thruster|good morning|hip thrust|barbell/i,
+    oly: /snatch|clean|jerk/i,
+    lift: /squat|deadlift|press|bench|thruster|good morning|hip thrust|barbell/i,
     gym: /pull-?up|chin|muscle-?up|handstand|hspu|toes.?to|t2b|dip|rope climb|double.?under|pistol|l.?sit|ring/i,
     cardio: /\b(row|rower|run|ski|skierg|bike|bikeerg|echo|assault|swim|cal\b|calories|burpee|wall ?ball|box jump|du\b)/i,
     renfo: /dumbbell|\bdb\b|\bkb\b|kettlebell|curl|raise|band|fly|flies|extension|plank|hollow|v-up|sit-up|glute|core|abmat|farmer|carry|lunge|row\b(?!.*cal)/i
   };
-  var FAM_LABEL = { haltero: 'Haltéro', gym: 'Gym', cardio: 'Cardio', renfo: 'Renfo / muscu' };
-  var FAM_COLOR = { haltero: '#F5A524', gym: '#4C8DF6', cardio: '#E2262D', renfo: '#A1A1AA' };
-  var BLOC_LABEL = { metcon: 'Metcon', haltero: 'Haltéro', gym: 'Gym', cardio: 'Cardio', renfo: 'Renfo', autre: 'Autre' };
+  var FAM_LABEL = { haltero: 'Haltéro', force: 'Force', gym: 'Gym', cardio: 'Cardio', renfo: 'Renfo / muscu' };
+  var FAM_COLOR = { haltero: '#F5A524', force: '#A78BFA', gym: '#4C8DF6', cardio: '#E2262D', renfo: '#A1A1AA' };
+  var BLOC_LABEL = { metcon: 'Metcon', haltero: 'Haltéro', force: 'Force', gym: 'Gym', cardio: 'Cardio', renfo: 'Renfo', autre: 'Autre' };
   var ENDU = { 'Course': 'run', 'Rameur': 'row', 'SkiErg': 'ski', 'Vélo': 'bike', 'Vélo indoor': 'bike', 'Natation': 'swim', 'Randonnée': 'other', 'Paddle': 'other', 'Snowboard': 'other' };
   var MACHINE_LABEL = { run: 'Run', row: 'Row', ski: 'Ski', bike: 'Bike', echo: 'Echo bike', swim: 'Natation', other: 'Autre' };
   var VERSIONS = ['RX', 'Inter', 'Rookie'];
@@ -118,14 +119,15 @@
 
   function splitBloc(b) {
     if (b.type_bloc === 'haltero') return { haltero: 1 };
+    if (b.type_bloc === 'force') return { force: 1 };
     if (b.type_bloc === 'gym') return { gym: 1 };
     if (b.type_bloc === 'cardio') return { cardio: 1 };
     if (b.type_bloc === 'renfo') return { renfo: 1 };
     var text = b.description ? MV.section(b.description, 'RX') : (b.nom || '');
     var lines = text.split(/\n|,/).filter(function (l) { return /[a-z]/i.test(l) && !/^\s*(every|rest|alterner|l'objectif|si ce|interval|rx\/|\d+\s*rounds?\s*(of)?:?\s*$)/i.test(l); });
-    var c = { haltero: 0, gym: 0, cardio: 0, renfo: 0 }, n = 0;
+    var c = { haltero: 0, force: 0, gym: 0, cardio: 0, renfo: 0 }, n = 0;
     lines.forEach(function (l) {
-      var k = RE.cardio.test(l) ? 'cardio' : RE.gym.test(l) ? 'gym' : RE.lift.test(l) ? 'haltero' : RE.renfo.test(l) ? 'renfo' : null;
+      var k = RE.cardio.test(l) ? 'cardio' : RE.gym.test(l) ? 'gym' : RE.oly.test(l) ? 'haltero' : RE.lift.test(l) ? 'force' : RE.renfo.test(l) ? 'renfo' : null;
       if (k) { c[k]++; n++; }
     });
     if (!n) return { cardio: 1 };
@@ -274,7 +276,7 @@
         if (last) lk = { label: titleName(last.name), detail: '1RM' };
       }
       if (lk) {
-        var fam = RE.gym.test(lk.label) && !RE.lift.test(lk.label.replace(/pull-?up/i, '')) ? 'gym' : 'lifts';
+        var fam = RE.gym.test(lk.label) && !(RE.oly.test(lk.label) || RE.lift.test(lk.label.replace(/pull-?up/i, ''))) ? 'gym' : 'lifts';
         add('lift|' + lk.label.toLowerCase() + '|' + lk.detail, fam, lk.label, lk.detail, 1, 'charge', att); return;
       }
       if (RE.gym.test(s.nom) && /max (set|hold|rep)/i.test(s.nom) && (s.type_score === 'reps' || s.type_score === 'temps')) {
@@ -369,7 +371,7 @@
     var res = { done: done, endu: endu, days: days, wEndu: wEndu };
     if (light) return res;
     // Durée : la montre fait foi les jours où elle a enregistré la séance, sinon estimation + échauffement.
-    var minutes = 0, split = { haltero: 0, gym: 0, cardio: 0, renfo: 0 }, byDay = {}, watchDays = 0;
+    var minutes = 0, split = { haltero: 0, force: 0, gym: 0, cardio: 0, renfo: 0 }, byDay = {}, watchDays = 0;
     done.forEach(function (s) {
       var d = s.duree_min || estimateDuration(s, s.type_score === 'temps' ? s.score_valeur : s.type_score === 'temps_tours' && s.tours ? s.tours.reduce(function (a, x) { return a + (x || 0); }, 0) : null);
       (byDay[s.date_faite] = byDay[s.date_faite] || []).push({ s: s, d: d });
@@ -563,7 +565,7 @@
     // Répartition
     var tot = sum(st.split);
     if (tot > 0) {
-      var fams = ['haltero', 'gym', 'cardio', 'renfo'];
+      var fams = ['haltero', 'force', 'gym', 'cardio', 'renfo'];
       h += '<section class="stack"><h2 class="label">Répartition</h2><div class="stackbar" role="img" aria-label="Répartition du temps">' + fams.map(function (f) { var p = st.split[f] / tot * 100; return p > 0 ? '<div style="width:' + p + '%;background:' + FAM_COLOR[f] + '"></div>' : ''; }).join('') + '</div>';
       h += '<div class="legend">' + fams.map(function (f) { return '<div><i style="background:' + FAM_COLOR[f] + '"></i><span>' + FAM_LABEL[f] + '</span><b>' + Math.round(st.split[f] / tot * 100) + ' %</b></div>'; }).join('') + '</div></section>';
     }
@@ -708,7 +710,7 @@
         '<div class="grid2"><div class="field"><label for="w-date">Jour de la prog</label><input class="input" type="date" id="w-date" value="' + d + '" required></div>' +
         '<div class="field"><label for="w-rpe">RPE visé</label><input class="input" id="w-rpe" inputmode="numeric" placeholder="ex. 7"></div></div>' +
         '<div class="field"><label for="w-nom">Nom du bloc</label><input class="input" id="w-nom" placeholder="ex. Metcon, Haltéro Clean & Jerk, Fran" required></div>' +
-        '<div class="grid2"><div class="field"><label for="w-type">Type de bloc</label><select class="input" id="w-type">' + ['metcon', 'haltero', 'gym', 'renfo', 'cardio'].map(function (k) { return '<option value="' + k + '">' + BLOC_LABEL[k] + '</option>'; }).join('') + '</select></div>' +
+        '<div class="grid2"><div class="field"><label for="w-type">Type de bloc</label><select class="input" id="w-type">' + ['metcon', 'haltero', 'force', 'gym', 'renfo', 'cardio'].map(function (k) { return '<option value="' + k + '">' + BLOC_LABEL[k] + '</option>'; }).join('') + '</select></div>' +
         '<div class="field"><label for="w-score">Score attendu</label><select class="input" id="w-score"><option value="temps">Temps</option><option value="reps">Reps</option><option value="valide">Completed</option><option value="rounds_reps">Rounds + reps</option><option value="charge">Charge (kg)</option><option value="distance">Distance (m)</option></select></div></div>' +
         '<div class="field"><label for="w-desc">Contenu du WOD</label><textarea class="input" id="w-desc" placeholder="Colle ici le texte copié depuis Strivee (avec RX/INTER VERSION et ROOKIE VERSION si besoin)"></textarea></div>' +
         '<div id="w-preview"></div>' +
@@ -738,8 +740,8 @@
   function needsLoad(m, b) {
     if (m.unit !== 'reps') return false;
     if (m.load != null || m.presc != null || /\b(db|kb)\b/i.test(m.key || m.name || '')) return true;
-    if (b && (b.type_bloc === 'haltero' || b.type_score === 'charge')) return true;
-    return RE.lift.test(m.name || '') && !RE.gym.test(m.name || '');
+    if (b && (b.type_bloc === 'haltero' || b.type_bloc === 'force' || b.type_score === 'charge')) return true;
+    return (RE.oly.test(m.name || '') || RE.lift.test(m.name || '')) && !RE.gym.test(m.name || '');
   }
   function cloneMoves(list, b) {
     return list.map(function (m) {
@@ -1494,7 +1496,7 @@
       h += '<div class="row" style="gap:8px;align-items:flex-start">' + icon('M12 9v3l2 1M9 2h6M9 22h6M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z') + '<span class="small" style="color:var(--ink-2)">Montre · ' + bw.list.map(function (w) { return esc(w.heure) + ' ' + esc(wLabel(w.type)); }).join(' + ') + ' · <b style="color:var(--ink)">' + tot + ' min</b>' + (kc ? ' · ' + kc + ' kcal' : '') + (eff != null ? ' · effort ' + fmtNum(eff, 1) : '') + (bw.shared > 1 ? ' · séance commune à ' + bw.shared + ' blocs' : '') + '</span></div>';
       if (eff != null && b.rpe_ressenti) {
         h += '<div class="vs"><span>RPE ressenti</span><div><i style="width:' + b.rpe_ressenti * 10 + '%;background:var(--red-ink)"></i></div><b>' + b.rpe_ressenti + '</b><span>Effort montre</span><div><i style="width:' + eff * 10 + '%;background:var(--blue)"></i></div><b>' + fmtNum(eff, 1) + '</b></div>';
-        if (b.rpe_ressenti - eff >= 4 && (b.type_bloc === 'haltero' || b.type_bloc === 'gym' || b.type_bloc === 'renfo')) h += '<span class="small muted">Écart normal sur un bloc de force ou de gym : la difficulté est musculaire, le cardio monte peu.</span>';
+        if (b.rpe_ressenti - eff >= 4 && (b.type_bloc === 'haltero' || b.type_bloc === 'force' || b.type_bloc === 'gym' || b.type_bloc === 'renfo')) h += '<span class="small muted">Écart normal sur un bloc de force ou de gym : la difficulté est musculaire, le cardio monte peu.</span>';
       }
     }
     if (f) h += '<button class="linkish small" data-act="openforme" data-v="' + f.date + '">Forme ce jour-là : recovery <b style="color:' + recColor(f.recovery) + '">' + (f.recovery != null ? f.recovery + ' %' : '–') + '</b>' + (f.sleep != null ? ' · nuit ' + fmtSleep(f.sleep) : '') + (f.vfc != null ? ' · VFC ' + f.vfc : '') + '</button>';
